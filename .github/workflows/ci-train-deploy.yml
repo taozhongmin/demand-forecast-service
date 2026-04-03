@@ -1,0 +1,340 @@
+name: CI/CD - Demand Forecaster Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # Run model training daily at 2 AM UTC
+    - cron: '0 2 * * *'
+
+jobs:
+  lint-and-format:
+    name: Lint & Format Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8 black pylint
+      
+      - name: Run Black (code formatter)
+        run: black --check demand_forecaster.py || true
+      
+      - name: Run Flake8 (linter)
+        run: flake8 demand_forecaster.py --count --select=E9,F63,F7,F82 --show-source --statistics
+      
+      - name: Run Pylint
+        run: pylint demand_forecaster.py --disable=all --enable=E,F || true
+
+  test:
+    name: Run Unit Tests
+    runs-on: ubuntu-latest
+    needs: lint-and-format
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Run pytest with coverage
+        run: |
+          pytest tests/ -v --cov=. --cov-report=xml --cov-report=html
+      
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./coverage.xml
+          flags: unittests
+          name: codecov-umbrella
+          fail_ci_if_error: false
+
+  train-and-validate:
+    name: Train Model & Validate Performance
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push' || github.event_name == 'schedule'
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Download latest training data
+        run: |
+          # Replace with your data source (CSV file, database query, etc.)
+          # For now, assumes data is in the repo
+          mkdir -p sales_data
+          echo "Data preparation step (customize as needed)"
+      
+      - name: Train model
+        run: |
+          python -c "
+from demand_forecaster import DemandForecaster
+import logging
+
+# Setup logging
+logging.basicConfig(level=logging.INFO)
+
+# Train model
+fc = DemandForecaster(model_type='ensemble')
+fc.load_data('sales_data/sales_data.csv')
+fc.train()
+metrics = fc.evaluate(cv=True)
+print(f'\\nModel trained successfully!')
+print(f'Metrics: {metrics}')
+
+# Save model and metrics
+import pickle
+import json
+from datetime import datetime
+
+timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+model_path = f'models/model_{timestamp}.pkl'
+metrics_path = f'models/metrics_{timestamp}.json'
+
+with open(model_path, 'wb') as f:
+    pickle.dump(fc.model, f)
+
+with open(metrics_path, 'w') as f:
+    json.dump(metrics, f, indent=2)
+
+print(f'Model saved to {model_path}')
+print(f'Metrics saved to {metrics_path}')
+"
+      
+      - name: Validate model performance
+        run: |
+          python -c "
+import json
+import os
+
+# Read latest metrics
+metrics_files = sorted([f for f in os.listdir('models') if f.startswith('metrics_')])
+if not metrics_files:
+    print('No metrics file found, skipping validation')
+    exit(0)
+
+latest_metrics = metrics_files[-1]
+with open(f'models/{latest_metrics}', 'r') as f:
+    metrics = json.load(f)
+
+print(f'Latest Metrics:')
+for key, value in metrics.items():
+    print(f'  {key}: {value}')
+
+# Define thresholds (adjust based on your requirements)
+thresholds = {
+    'MAE': 50.0,
+    'RMSE': 70.0,
+    'MAPE': 30.0,
+    'R2': 0.5
+}
+
+# Check if metrics meet thresholds
+failed = False
+for metric, threshold in thresholds.items():
+    if metric in metrics:
+        value = metrics[metric]
+        if metric == 'R2':
+            if value < threshold:
+                print(f'❌ {metric}: {value} < {threshold}')
+                failed = True
+            else:
+                print(f'✓ {metric}: {value} >= {threshold}')
+        else:
+            if value > threshold:
+                print(f'❌ {metric}: {value} > {threshold}')
+                failed = True
+            else:
+                print(f'✓ {metric}: {value} <= {threshold}')
+
+if failed:
+    print('\\n⚠️ Model performance validation failed!')
+    exit(1)
+else:
+    print('\\n✓ Model performance validation passed!')
+    exit(0)
+"
+      
+      - name: Generate report
+        if: always()
+        run: |
+          python -c "
+from demand_forecaster import DemandForecaster
+import os
+
+# Generate summary report
+print('\\n' + '='*60)
+print('MODEL TRAINING REPORT')
+print('='*60)
+print(f'Latest trained model: models/{sorted(os.listdir(\"models\"), reverse=True)[0]}')
+print('='*60)
+"
+      
+      - name: Upload model artifacts
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: trained-models
+          path: models/
+          retention-days: 30
+
+  build-docker-image:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+    needs: train-and-validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+      
+      - name: Build Docker image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          push: false
+          tags: demand-forecaster:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          outputs: type=docker,dest=/tmp/image.tar
+      
+      - name: Upload Docker image
+        uses: actions/upload-artifact@v3
+        with:
+          name: docker-image
+          path: /tmp/image.tar
+
+  monitor-model-drift:
+    name: Monitor Model Drift
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule'
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Check for model drift
+        run: |
+          python -c "
+import json
+import os
+from pathlib import Path
+
+# Compare metrics over time
+metrics_dir = Path('models')
+metrics_files = sorted(metrics_dir.glob('metrics_*.json'))
+
+if len(metrics_files) < 2:
+    print('Not enough metrics files for drift detection')
+    exit(0)
+
+# Read last two metrics files
+with open(metrics_files[-1]) as f:
+    latest = json.load(f)
+with open(metrics_files[-2]) as f:
+    previous = json.load(f)
+
+print('Model Drift Detection Report')
+print('='*60)
+print(f'Previous run: {metrics_files[-2].name}')
+print(f'Latest run:   {metrics_files[-1].name}')
+print('='*60)
+
+drift_detected = False
+for metric in ['MAE', 'RMSE', 'MAPE', 'R2']:
+    if metric in latest and metric in previous:
+        delta = latest[metric] - previous[metric]
+        pct_change = (delta / previous[metric] * 100) if previous[metric] != 0 else 0
+        
+        # For R2, negative change is bad (decrease in score)
+        # For error metrics, positive change is bad (increase in error)
+        if metric == 'R2':
+            if delta < -0.05:  # R2 decreased by more than 0.05
+                print(f'⚠️ {metric}: {previous[metric]:.4f} → {latest[metric]:.4f} ({pct_change:+.1f}%)')
+                drift_detected = True
+            else:
+                print(f'✓ {metric}: {previous[metric]:.4f} → {latest[metric]:.4f} ({pct_change:+.1f}%)')
+        else:
+            if pct_change > 10:  # Error increased by more than 10%
+                print(f'⚠️ {metric}: {previous[metric]:.2f} → {latest[metric]:.2f} ({pct_change:+.1f}%)')
+                drift_detected = True
+            else:
+                print(f'✓ {metric}: {previous[metric]:.2f} → {latest[metric]:.2f} ({pct_change:+.1f}%)')
+
+print('='*60)
+if drift_detected:
+    print('⚠️ Model drift detected! Consider retraining.')
+else:
+    print('✓ No significant drift detected.')
+"
+      
+      - name: Post drift alert
+        if: failure()
+        uses: actions/github-script@v6
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '⚠️ **Model Drift Detected!** Model performance has degraded. Please review metrics and consider retraining.'
+            })
+
+  deploy:
+    name: Deploy Model
+    runs-on: ubuntu-latest
+    needs: [test, train-and-validate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Deploy to production
+        run: |
+          echo "Deployment step - customize based on your target"
+          echo "Options:"
+          echo "  - Push Docker image to registry (Docker Hub, ECR, etc.)"
+          echo "  - Deploy to Kubernetes cluster"
+          echo "  - Upload model to cloud storage (S3, Azure Blob, etc.)"
+          echo "  - Update API endpoint with new model"
