@@ -97,10 +97,10 @@ jobs:
       
       - name: Train model
         run: |
-          python -c "
+          python -c '
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path('src')))
+sys.path.insert(0, str(Path("src")))
 
 from demand_forecaster import DemandForecaster
 import logging
@@ -109,58 +109,58 @@ import logging
 logging.basicConfig(level=logging.INFO)
 
 # Train model
-fc = DemandForecaster(model_type='ensemble')
-fc.load_data('sales_data/sales_data.csv')
+fc = DemandForecaster(model_type="ensemble")
+fc.load_data("sales_data/sales_data.csv")
 fc.train()
 metrics = fc.evaluate(cv=True)
-print(f'\\nModel trained successfully!')
-print(f'Metrics: {metrics}')
+print("\nModel trained successfully!")
+print(f"Metrics: {metrics}")
 
 # Save model and metrics
 import pickle
 import json
 from datetime import datetime
 
-timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-model_path = f'models/model_{timestamp}.pkl'
-metrics_path = f'models/metrics_{timestamp}.json'
+timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+model_path = f"models/model_{timestamp}.pkl"
+metrics_path = f"models/metrics_{timestamp}.json"
 
-with open(model_path, 'wb') as f:
+with open(model_path, "wb") as f:
     pickle.dump(fc.model, f)
 
-with open(metrics_path, 'w') as f:
+with open(metrics_path, "w") as f:
     json.dump(metrics, f, indent=2)
 
-print(f'Model saved to {model_path}')
-print(f'Metrics saved to {metrics_path}')
-"
+print(f"Model saved to {model_path}")
+print(f"Metrics saved to {metrics_path}")
+'
       
       - name: Validate model performance
         run: |
-          python -c "
+          python -c '
 import json
 import os
 
 # Read latest metrics
-metrics_files = sorted([f for f in os.listdir('models') if f.startswith('metrics_')])
+metrics_files = sorted([f for f in os.listdir("models") if f.startswith("metrics_")])
 if not metrics_files:
-    print('No metrics file found, skipping validation')
+    print("No metrics file found, skipping validation")
     exit(0)
 
 latest_metrics = metrics_files[-1]
-with open(f'models/{latest_metrics}', 'r') as f:
+with open(f"models/{latest_metrics}", "r") as f:
     metrics = json.load(f)
 
-print(f'Latest Metrics:')
+print("Latest Metrics:")
 for key, value in metrics.items():
-    print(f'  {key}: {value}')
+    print(f"  {key}: {value}")
 
 # Define thresholds (adjust based on your requirements)
 thresholds = {
-    'MAE': 50.0,
-    'RMSE': 70.0,
-    'MAPE': 30.0,
-    'R2': 0.5
+    "MAE": 50.0,
+    "RMSE": 70.0,
+    "MAPE": 30.0,
+    "R2": 0.5
 }
 
 # Check if metrics meet thresholds
@@ -168,45 +168,45 @@ failed = False
 for metric, threshold in thresholds.items():
     if metric in metrics:
         value = metrics[metric]
-        if metric == 'R2':
+        if metric == "R2":
             if value < threshold:
-                print(f'❌ {metric}: {value} < {threshold}')
+                print(f"FAILED {metric}: {value} < {threshold}")
                 failed = True
             else:
-                print(f'✓ {metric}: {value} >= {threshold}')
+                print(f"OK {metric}: {value} >= {threshold}")
         else:
             if value > threshold:
-                print(f'❌ {metric}: {value} > {threshold}')
+                print(f"FAILED {metric}: {value} > {threshold}")
                 failed = True
             else:
-                print(f'✓ {metric}: {value} <= {threshold}')
+                print(f"OK {metric}: {value} <= {threshold}")
 
 if failed:
-    print('\\n⚠️ Model performance validation failed!')
+    print("\nModel performance validation failed!")
     exit(1)
 else:
-    print('\\n✓ Model performance validation passed!')
+    print("\nModel performance validation passed!")
     exit(0)
-"
+'
       
       - name: Generate report
         if: always()
         run: |
-          python -c "
+          python -c '
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path('src')))
+sys.path.insert(0, str(Path("src")))
 
 from demand_forecaster import DemandForecaster
 import os
 
 # Generate summary report
-print('\\n' + '='*60)
-print('MODEL TRAINING REPORT')
-print('='*60)
-print(f'Latest trained model: models/{sorted(os.listdir(\"models\"), reverse=True)[0]}')
-print('='*60)
-"
+print("\n" + "="*60)
+print("MODEL TRAINING REPORT")
+print("="*60)
+print(f"Latest trained model: models/{sorted(os.listdir(\"models\"), reverse=True)[0]}")
+print("="*60)
+'
       
       - name: Upload model artifacts
         if: always()
@@ -264,17 +264,17 @@ print('='*60)
       
       - name: Check for model drift
         run: |
-          python -c "
+          python -c '
 import json
 import os
 from pathlib import Path
 
 # Compare metrics over time
-metrics_dir = Path('models')
-metrics_files = sorted(metrics_dir.glob('metrics_*.json'))
+metrics_dir = Path("models")
+metrics_files = sorted(metrics_dir.glob("metrics_*.json"))
 
 if len(metrics_files) < 2:
-    print('Not enough metrics files for drift detection')
+    print("Not enough metrics files for drift detection")
     exit(0)
 
 # Read last two metrics files
@@ -283,39 +283,39 @@ with open(metrics_files[-1]) as f:
 with open(metrics_files[-2]) as f:
     previous = json.load(f)
 
-print('Model Drift Detection Report')
-print('='*60)
-print(f'Previous run: {metrics_files[-2].name}')
-print(f'Latest run:   {metrics_files[-1].name}')
-print('='*60)
+print("Model Drift Detection Report")
+print("="*60)
+print(f"Previous run: {metrics_files[-2].name}")
+print(f"Latest run:   {metrics_files[-1].name}")
+print("="*60)
 
 drift_detected = False
-for metric in ['MAE', 'RMSE', 'MAPE', 'R2']:
+for metric in ["MAE", "RMSE", "MAPE", "R2"]:
     if metric in latest and metric in previous:
         delta = latest[metric] - previous[metric]
         pct_change = (delta / previous[metric] * 100) if previous[metric] != 0 else 0
         
         # For R2, negative change is bad (decrease in score)
         # For error metrics, positive change is bad (increase in error)
-        if metric == 'R2':
+        if metric == "R2":
             if delta < -0.05:  # R2 decreased by more than 0.05
-                print(f'⚠️ {metric}: {previous[metric]:.4f} → {latest[metric]:.4f} ({pct_change:+.1f}%)')
+                print(f"DRIFT {metric}: {previous[metric]:.4f} to {latest[metric]:.4f} ({pct_change:+.1f}%)")
                 drift_detected = True
             else:
-                print(f'✓ {metric}: {previous[metric]:.4f} → {latest[metric]:.4f} ({pct_change:+.1f}%)')
+                print(f"OK {metric}: {previous[metric]:.4f} to {latest[metric]:.4f} ({pct_change:+.1f}%)")
         else:
             if pct_change > 10:  # Error increased by more than 10%
-                print(f'⚠️ {metric}: {previous[metric]:.2f} → {latest[metric]:.2f} ({pct_change:+.1f}%)')
+                print(f"DRIFT {metric}: {previous[metric]:.2f} to {latest[metric]:.2f} ({pct_change:+.1f}%)")
                 drift_detected = True
             else:
-                print(f'✓ {metric}: {previous[metric]:.2f} → {latest[metric]:.2f} ({pct_change:+.1f}%)')
+                print(f"OK {metric}: {previous[metric]:.2f} to {latest[metric]:.2f} ({pct_change:+.1f}%)")
 
-print('='*60)
+print("="*60)
 if drift_detected:
-    print('⚠️ Model drift detected! Consider retraining.')
+    print("Model drift detected! Consider retraining.")
 else:
-    print('✓ No significant drift detected.')
-"
+    print("No significant drift detected.")
+'
       
       - name: Post drift alert
         if: failure()
