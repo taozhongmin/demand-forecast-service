@@ -57,6 +57,9 @@ class MonthlyDataSimulator:
         """Extract statistical patterns from historical data."""
         self.logger.info("Learning patterns from historical data...")
         
+        # Add day of week feature FIRST
+        self.historical_data = self._add_day_of_week(self.historical_data)
+        
         # Store/Product combinations
         self.store_ids = self.historical_data['Store ID'].unique().tolist()
         self.product_ids = self.historical_data['Product ID'].unique().tolist()
