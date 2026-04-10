@@ -15,10 +15,8 @@ demand-forecast/
 ├── demand_forecaster.py               # Main forecasting engine
 ├── data_validator.py                  # Data validation
 ├── metrics_tracker.py                 # Performance tracking
-├── ab_testing.py                      # A/B testing framework
 ├── baseline_model.py                  # Baseline models
 ├── model_manager.py                   # Model management
-├── slack_alerts.py                    # Slack notifications
 ├── dashboard_exporter.py              # Dashboard exports
 ├── data_simulator.py                  # Data generation
 │
@@ -33,9 +31,7 @@ demand-forecast/
 ├── 🎯 EXAMPLES (Move to examples/)
 ├── examples/
 │   ├── basic_forecasting.py           # Quick start example
-│   ├── model_comparison.py            # A/B testing example
 │   ├── data_validation_example.py     # Data validation
-│   ├── slack_alerts_example.py        # Slack integration
 │   └── dashboard_export_example.py    # Dashboard prep
 │
 ├── 🧪 TESTING
@@ -323,10 +319,8 @@ demand-forecast/
 ├── demand_forecaster.py
 ├── data_validator.py
 ├── metrics_tracker.py
-├── ab_testing.py
 ├── baseline_model.py
 ├── model_manager.py
-├── slack_alerts.py
 ├── dashboard_exporter.py
 ├── data_simulator.py
 │

@@ -32,13 +32,7 @@ This is a **complete end-to-end demand forecasting solution** featuring:
   - Business logic consistency checks
   - Data quality scoring (0-100%)
 
-- **🔀 A/B Testing Framework**
-  - Compare production vs. candidate models
-  - Group-level analysis (by store, product, region)
-  - Statistical significance testing
-  - Auto-promotion decision engine
-
-- **📉 Model Drift Detection**
+- ** Model Drift Detection**
   - Continuous performance monitoring
   - Automated degradation alerts
   - Baseline comparison tracking
@@ -51,17 +45,10 @@ This is a **complete end-to-end demand forecasting solution** featuring:
   - Adaptive hybrid approach
 
 - **📊 Dashboard Integration**
-  - Export metrics for AWS QuickSight
-  - Tableau-compatible CSV exports
-  - Monthly performance summaries
-  - Store/product rankings
-
-- **🔔 Slack Integration**
-  - Real-time metric alerts
-  - Data quality notifications
-  - Model drift warnings
-  - A/B test results
-  - Monthly refresh status
+  - Interactive HTML dashboards with metrics visualization
+  - Predictions vs actuals reports
+  - Self-contained HTML files (no external dependencies)
+  - Also supports: AWS QuickSight, Tableau, Grafana via CSV exports
 
 - **🤖 Automated Workflows**
   - Monthly full retraining (1st of month)
@@ -72,10 +59,9 @@ This is a **complete end-to-end demand forecasting solution** featuring:
 ### 🚀 Enterprise Features
 
 - **CI/CD Pipeline** (GitHub Actions)
-  - 9-stage automated deployment workflow
+  - Automated deployment workflow
   - Lint/format checks on every commit
   - Unit + integration tests on PRs
-  - A/B testing before production
   - Docker containerization
 
 - **Model Management**
@@ -105,10 +91,8 @@ demand-forecast/
 ├── demand_forecaster.py                   # Main ML forecasting engine (500+ lines)
 ├── data_validator.py                      # Data quality checks (400+ lines)
 ├── metrics_tracker.py                     # WMAPE & performance tracking (450+ lines)
-├── ab_testing.py                          # A/B testing framework (450+ lines)
 ├── baseline_model.py                      # Statistical baseline models (350+ lines)
 ├── model_manager.py                       # Model versioning & registry
-├── slack_alerts.py                        # Slack notifications (400+ lines)
 ├── dashboard_exporter.py                  # Dashboard data export (400+ lines)
 │
 ├── 🔄 DATA & SIMULATION
@@ -272,13 +256,51 @@ Expected CSV file with these 15 columns:
 | RMSE | <50 | 50-70 | >100 | Squared error |
 | R² | >0.7 | 0.5-0.7 | <0.5 | Variance explained |
 
-### Dashboard Exports (CSV)
+### Dashboard Exports
+
+**HTML Dashboards (Recommended - No External Tools Needed):**
+- Interactive Metrics Dashboard (KPIs, Store/Product rankings)
+- Predictions vs Actuals Report (recent predictions table)
+
+**CSV Exports (For External Tools):**
 - Predictions vs. Actuals (by date)
 - Metrics by Store (ranking)
 - Metrics by Product (ranking)
-- A/B Test Results
 - Monthly Summaries
 - Data Quality Reports
+
+**Example: Generate HTML Dashboard**
+```python
+from dashboard_exporter import DashboardExporter
+from demand_forecaster import DemandForecaster
+from metrics_tracker import MetricsTracker
+
+fcaster = DemandForecaster()
+fcaster.load_data('sales_data/sales_data.csv')
+fcaster.train()
+
+# Calculate metrics
+tracker = MetricsTracker()
+metrics = tracker.calculate_metrics(fcaster.y_test, fcaster.model.predict(fcaster.X_test))
+
+# Export HTML dashboard
+exporter = DashboardExporter(output_dir='dashboard_data')
+html_path = exporter.export_metrics_html(
+    metrics=metrics,
+    model_version='v1.0',
+    title='Sales Demand Forecasting - Monthly Report'
+)
+print(f'Open dashboard at: {html_path}')
+
+# Also export predictions report
+predictions_report = exporter.export_predictions_html(
+    y_actual=fcaster.y_test,
+    y_predicted=fcaster.model.predict(fcaster.X_test),
+    dates=fcaster.test_dates,
+    model_version='v1.0'
+)
+print(f'Open predictions report at: {predictions_report}')
+```
 
 ---
 
@@ -295,9 +317,8 @@ PULL REQUEST → STAGE 3: Data Validation
               STAGE 4: Integration Tests
               ↓
 MERGE TO MAIN → STAGE 5: Train Model + WMAPE Tracking
-                STAGE 6: A/B Testing (auto promotion)
-                STAGE 7: Docker Build
-                STAGE 8: Deploy
+                STAGE 6: Docker Build
+                STAGE 7: Deploy
                 ↓
 MONTHLY (1st of month) → Auto-generate data + Full retrain + Drift detection
 ```
@@ -306,9 +327,7 @@ MONTHLY (1st of month) → Auto-generate data + Full retrain + Drift detection
 - ✅ Lint on every commit (Black, Flake8, Pylint)
 - ✅ Unit tests with coverage reporting
 - ✅ Data validation before training
-- ✅ A/B testing with auto-promotion
 - ✅ Model drift detection
-- ✅ Slack notifications
 - ✅ Docker containerization
 - ✅ Monthly automated refresh
 
@@ -327,44 +346,10 @@ MONTHLY (1st of month) → Auto-generate data + Full retrain + Drift detection
 - **WARNING:** WMAPE 30-50% (monitor)
 - **CRITICAL:** WMAPE > 50% (investigate)
 
-### A/B Testing
-- **PROMOTE:** WMAPE improvement > 2%
-- **PROMOTE:** More stores improved than degraded
-- **INVESTIGATE:** Mixed results (some better, some worse)
-- **KEEP:** WMAPE degradation detected
-
 ### Model Drift
 - **WARNING:** Error increase > 10%
 - **CRITICAL:** Error increase > 20%
 - **WARNING:** Performance degradation in > 5 stores
-
----
-
-## 🚨 Alerts & Notifications
-
-All alerts sent to Slack (configurable):
-
-### Data Quality Alerts
-- Missing columns
-- High null rate
-- Invalid categorical values
-- Statistical anomalies
-
-### Model Performance Alerts
-- WMAPE threshold exceeded
-- Metrics degradation
-- Prediction failures
-- Loss of training data
-
-### Model Drift Alerts
-- Performance degradation detected
-- Store-level drift by product
-- Recommended actions (retrain, investigate)
-
-### A/B Test Alerts
-- Promotion decision (auto-promote vs. keep vs. investigate)
-- Stores improved/degraded count
-- Statistical significance results
 
 ---
 
@@ -396,7 +381,6 @@ All alerts sent to Slack (configurable):
 - `black`, `flake8`, `pylint` - Code quality
 
 **Integration:**
-- `requests` - Slack webhooks
 - `boto3` - AWS S3 support
 - `joblib` - Model serialization
 
@@ -424,15 +408,7 @@ report = tracker.generate_report(
 )
 ```
 
-### 3. **A/B Testing New Models**
-```python
-# Compare old vs. new model
-ab_test = ABTest()
-result = ab_test.run(y_actual, old_preds, new_preds)
-print(result['recommendation'])  # 'promote', 'keep', or 'investigate'
-```
-
-### 4. **Data Quality Gates**
+### 3. **Data Quality Gates**
 ```python
 # Validate before training
 is_valid, summary = validate_training_data('data.csv')
@@ -440,14 +416,13 @@ if not is_valid:
     send_alert("Data quality issues detected")
 ```
 
-### 5. **Monthly Automated Refresh**
+### 4. **Monthly Automated Refresh**
 ```bash
 # Runs every 1st of month automatically
 # 1. Auto-generates next month data
 # 2. Retrains model
 # 3. Checks drift
 # 4. Exports dashboard data
-# 5. Sends Slack report
 python run_monthly_refresh.py
 ```
 
@@ -548,7 +523,6 @@ Expected Accuracy (WMAPE):
 | **Data validation fails** | Check data schema, null values, and ranges |
 | **WMAPE too high** | More training data or feature engineering needed |
 | **Model drift alert** | Check for seasonal changes or data quality issues |
-| **Slack alerts not working** | Verify webhook URL in GitHub secrets |
 
 ---
 
@@ -575,7 +549,6 @@ MIT License - See LICENSE file for details
 - ML Model Training: See `demand_forecaster.py`
 - Data Validation: See `data_validator.py` + tests
 - Metrics Tracking: See `metrics_tracker.py`
-- A/B Testing: See `ab_testing.py`
 - CI/CD Setup: See `.github/workflows/enhanced-cicd.yml`
 - Usage Examples: See `USAGE_EXAMPLES.py`
 

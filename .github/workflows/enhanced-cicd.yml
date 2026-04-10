@@ -40,13 +40,13 @@ jobs:
           pip install flake8 black pylint
       
       - name: Run Black (code formatter)
-        run: black --check --diff demand_forecaster.py data_simulator.py data_validator.py metrics_tracker.py slack_alerts.py ab_testing.py baseline_model.py dashboard_exporter.py || true
+        run: black --check --diff src/ || true
       
       - name: Run Flake8 (linter)
-        run: flake8 *.py --count --select=E9,F63,F7,F82 --show-source --statistics
+        run: flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
       
       - name: Run Pylint
-        run: pylint *.py --disable=all --enable=E,F --exit-zero || true
+        run: pylint src/ --disable=all --enable=E,F --exit-zero || true
 
   # ========== STAGE 2: UNIT TESTS (Every commit) ==========
   unit-tests:
@@ -105,9 +105,12 @@ jobs:
       - name: Validate training data
         run: |
           python -c "
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('src')))
+
 from data_validator import validate_training_data
 import os
-import sys
 
 if os.path.exists('sales_data/sales_data.csv'):
     is_valid, summary = validate_training_data('sales_data/sales_data.csv')
@@ -189,6 +192,10 @@ else:
       - name: Train model with WMAPE tracking
         run: |
           python -c "
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('src')))
+
 import os
 import json
 import pickle
@@ -358,6 +365,10 @@ else:
       - name: Run A/B test
         run: |
           python -c "
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('src')))
+
 import json
 import os
 import pickle
@@ -525,6 +536,10 @@ else:
         if: failure() && env.SLACK_WEBHOOK_URL != ''
         run: |
           python -c "
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('src')))
+
 import os
 from slack_alerts import SlackAlerts
 
@@ -577,6 +592,10 @@ SlackAlerts.send_model_drift_alert(
         if: success() && env.SLACK_WEBHOOK_URL != ''
         run: |
           python -c "
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('src')))
+
 import os
 from slack_alerts import SlackAlerts
 
@@ -613,16 +632,27 @@ SlackAlerts.send_monthly_refresh_status(
       
       - name: Auto-generate next month data
         run: |
-          python data_simulator.py --auto
+          python -c "
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('src')))
+from data_simulator import MonthlyDataSimulator
+sim = MonthlyDataSimulator()
+sim.generate_monthly_data()
+"
       
       - name: Run full monthly refresh pipeline
         run: |
-          python run_monthly_refresh.py
+          python scripts/run_monthly_refresh.py
       
       - name: Send monthly refresh report
         if: always() && env.SLACK_WEBHOOK_URL != ''
         run: |
           python -c "
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path('src')))
+
 import os
 from slack_alerts import SlackAlerts
 from datetime import datetime

@@ -261,22 +261,6 @@ SlackAlerts.send_metric_alert(
 )
 ```
 
-### `ab_testing.py`
-A/B testing framework:
-- Compare baseline vs candidate model
-- Group-level analysis (by store, product)
-- Statistical significance testing
-- Automated promotion decision
-- Confidence scoring
-
-**Usage:**
-```python
-from ab_testing import ABTest
-ab = ABTest(baseline_name='Production', candidate_name='Ensemble')
-result = ab.run(y_actual, y_baseline, y_candidate, group_by=store_ids)
-ab.print_report(result)
-```
-
 ### `baseline_model.py`
 Statistical baseline models for fallback:
 - **SeasonalBaseline:** Historical patterns by day/month
