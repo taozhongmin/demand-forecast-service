@@ -22,6 +22,7 @@ from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import Ridge
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.model_selection import TimeSeriesSplit, cross_val_score
+from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.metrics import (
     mean_absolute_error,
     mean_squared_error,
@@ -36,19 +37,33 @@ warnings.filterwarnings("ignore")
 # ---------------------------------------------------------------------------
 # Helper: simple voting ensemble
 # ---------------------------------------------------------------------------
-class _EnsembleModel:
+class _EnsembleModel(BaseEstimator, RegressorMixin):
     """Weighted average of multiple fitted regressors."""
 
-    def __init__(self, models: list, weights: list = None):
+    def __init__(self, models: list = None, weights: list = None):
         self.models = models
-        self.weights = weights or [1 / len(models)] * len(models)
+        self.weights = weights or ([1 / len(models)] * len(models) if models else None)
+
+    def get_params(self, deep=True):
+        """Get parameters for this estimator."""
+        return {"models": self.models, "weights": self.weights}
+
+    def set_params(self, **params):
+        """Set the parameters of this estimator."""
+        for key, value in params.items():
+            setattr(self, key, value)
+        return self
 
     def fit(self, X, y):
+        if self.models is None:
+            raise ValueError("models must be set before fitting")
         for m in self.models:
             m.fit(X, y)
         return self
 
     def predict(self, X):
+        if self.models is None:
+            raise ValueError("models must be set before predicting")
         preds = np.column_stack([m.predict(X) for m in self.models])
         return preds @ self.weights
 

@@ -1,0 +1,36 @@
+{
+  "data_generation": {
+    "records_generated": 2800,
+    "date_range": "2026-04-01 to 2026-04-28",
+    "stores": 5,
+    "products": 20
+  },
+  "data_append": {
+    "original_count": 78800,
+    "added_count": 2800,
+    "total_count": 81600
+  },
+  "training": {
+    "total_records": 160200,
+    "training_samples": 62880,
+    "test_samples": 15720,
+    "features": 42
+  },
+  "metrics": {
+    "MAE": 12.891,
+    "RMSE": 16.441,
+    "MAPE": 13.642,
+    "R2": 0.823,
+    "CV_MAE": 13.431
+  },
+  "comparison": {
+    "improved": false,
+    "metrics_change": {},
+    "reason": "First model"
+  },
+  "saved_files": {
+    "model": "models\\model_20260410_091927.pkl",
+    "metrics": "models\\metrics_20260410_091927.json",
+    "metadata": "models\\metadata_20260410_091927.json"
+  }
+}
